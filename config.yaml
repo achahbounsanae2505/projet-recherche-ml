@@ -1,0 +1,76 @@
+project:
+  name: "Mon laboratoire de recherche ML"
+  language: "fr"
+  output_dir: "results"
+
+copilot:
+  enabled: true
+
+budget:
+  max_usd: 5.00
+  alert_thresholds_usd: [1.00, 3.00]
+  estimation_safety_factor: 1.25
+
+models:
+  mock:
+    provider: "mock"
+    model: "mock"
+
+  openai_reasoning:
+    provider: "openai"
+    model: "o3-mini"
+    api_key_env: "OPENAI_API_KEY"
+    input_usd_per_million: null
+    output_usd_per_million: null
+
+  openai_fast:
+    provider: "openai"
+    model: "gpt-4o-mini"
+    api_key_env: "OPENAI_API_KEY"
+    input_usd_per_million: null
+    output_usd_per_million: null
+
+  anthropic_claude:
+    provider: "anthropic"
+    model: "claude-3-5-sonnet-latest"
+    api_key_env: "ANTHROPIC_API_KEY"
+    input_usd_per_million: null
+    output_usd_per_million: null
+
+  deepseek_chat:
+    provider: "deepseek"
+    model: "deepseek-chat"
+    api_key_env: "DEEPSEEK_API_KEY"
+    base_url: "https://api.deepseek.com"
+    input_usd_per_million: null
+    output_usd_per_million: null
+
+phases:
+  planification: "mock"
+  audit: "mock"
+  generation_code: "mock"
+  interpretation_resultats: "mock"
+  redaction_rapport: "mock"
+  relecture: "mock"
+
+llm:
+  max_output_tokens: 2048
+  timeout_seconds: 60
+  retries: 2
+  temperature: 0.2
+
+workflow:
+  max_revisions: 2
+  max_audit_revisions: 3
+
+execution:
+  timeout_seconds: 300
+
+protocol:
+  require_split: true
+  require_seed: true
+  require_random_state_on_split: false
+  block_on_warnings: false
+
+report:
+  format: "markdown"
