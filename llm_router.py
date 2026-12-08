@@ -28,7 +28,7 @@ class ModelConfig:
 
 
 class LLMRouter:
-    SUPPORTED_PROVIDERS = {"mock", "openai", "anthropic", "deepseek"}
+    SUPPORTED_PROVIDERS = {"mock", "openai", "anthropic", "deepseek", "ollama"}
 
     def __init__(
         self,
@@ -123,7 +123,7 @@ class LLMRouter:
         )
 
     def _cost(self, model, input_tokens, output_tokens):
-        if model.provider == "mock":
+        if model.provider in {"mock", "ollama"}:
             return 0.0
         if model.input_usd_per_million is None or model.output_usd_per_million is None:
             raise ModelConfigurationError(
@@ -192,14 +192,19 @@ class LLMRouter:
         except ImportError as exc:
             raise RuntimeError("Installez openai : python -m pip install openai") from exc
 
-        env_name = model.api_key_env or (
-            "DEEPSEEK_API_KEY" if model.provider == "deepseek" else "OPENAI_API_KEY"
-        )
-        key = os.getenv(env_name)
-        if not key:
-            raise RuntimeError(f"Variable manquante : {env_name}")
+        if model.provider == "ollama":
+            key = "ollama"
+            base_url = model.base_url or "http://localhost:11434/v1"
+        else:
+            env_name = model.api_key_env or (
+                "DEEPSEEK_API_KEY" if model.provider == "deepseek" else "OPENAI_API_KEY"
+            )
+            key = os.getenv(env_name)
+            if not key:
+                raise RuntimeError(f"Variable manquante : {env_name}")
+            base_url = model.base_url
         client = OpenAI(
-            api_key=key, base_url=model.base_url,
+            api_key=key, base_url=base_url,
             timeout=self.timeout_seconds, max_retries=0,
         )
         params = {

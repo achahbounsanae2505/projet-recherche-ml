@@ -45,13 +45,32 @@ models:
     input_usd_per_million: null
     output_usd_per_million: null
 
+  ollama_local:
+    provider: "ollama"
+    model: "llama3.1:8b"
+    base_url: "http://localhost:11434/v1"
+
 phases:
   planification: "mock"
+  bibliographie: "mock"
   audit: "mock"
   generation_code: "mock"
   interpretation_resultats: "mock"
+  analyse_xai: "mock"
   redaction_rapport: "mock"
-  relecture: "mock"
+  review: "mock"
+
+# Exemple de routage multi-fournisseur : copiez ces valeurs dans "phases"
+# pour utiliser les services distants (configurez aussi leurs tarifs ci-dessus).
+phases_multi_llm_example:
+  planification: "anthropic_claude"
+  bibliographie: "mock"
+  audit: "openai_fast"
+  generation_code: "deepseek_chat"
+  interpretation_resultats: "openai_reasoning"
+  analyse_xai: "anthropic_claude"
+  redaction_rapport: "openai_fast"
+  review: "deepseek_chat"
 
 llm:
   max_output_tokens: 2048
@@ -71,6 +90,16 @@ protocol:
   require_seed: true
   require_random_state_on_split: false
   block_on_warnings: false
+  random_seeds: [42, 43, 44, 45, 46]
+
+dataset:
+  # OpenML breast-wisconsin; utilisé uniquement sans fichier local.
+  openml_data_id: 15
+  target_column: "Class"
+
+bibliography:
+  timeout_seconds: 15
+  max_results_per_source: 8
 
 report:
   format: "markdown"
