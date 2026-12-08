@@ -9,6 +9,7 @@ from agents import (
     ReportVerificationError,
 )
 from llm_router import LLMRouter
+from main import run_script
 
 
 class BibliographeTests(unittest.TestCase):
@@ -136,6 +137,26 @@ class AgentContractTests(unittest.TestCase):
             results["aggregate_metrics"]["accuracy"]["std"] = 0.0
             with self.assertRaisesRegex(ValueError, "écart-type"):
                 CodeurAgent.validate_results(results, temp_dir)
+
+
+class ScriptExecutionTests(unittest.TestCase):
+    def test_isolated_script_can_import_matplotlib_without_user_profile(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            run_dir = Path(temp_dir)
+            script = run_dir / "experiment.py"
+            output = run_dir / "raw_results.json"
+            script.write_text(
+                "import argparse, json, os, matplotlib\n"
+                "from pathlib import Path\n"
+                "parser = argparse.ArgumentParser()\n"
+                "parser.add_argument('--output', required=True)\n"
+                "output = Path(parser.parse_args().output)\n"
+                "config = Path(os.environ['MPLCONFIGDIR'])\n"
+                "output.write_text(json.dumps({'config_dir_exists': config.is_dir()}))\n",
+                encoding="utf-8",
+            )
+            result = run_script(script, output, run_dir, timeout=30)
+            self.assertTrue(result["config_dir_exists"])
 
 
 if __name__ == "__main__":

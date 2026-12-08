@@ -261,6 +261,7 @@ def run_script(script_path, output_path, run_dir, timeout):
         "HOME": str(run_dir / "_home"),
         "TMPDIR": str(run_dir / "_tmp"),
         "TEMP": str(run_dir / "_tmp"),
+        "MPLCONFIGDIR": str(run_dir / "_matplotlib"),
         "PYTHONNOUSERSITE": "1",
         "PYTHONDONTWRITEBYTECODE": "1",
     })
@@ -268,6 +269,7 @@ def run_script(script_path, output_path, run_dir, timeout):
         safe_env.pop(key, None)
     (run_dir / "_home").mkdir(exist_ok=True)
     (run_dir / "_tmp").mkdir(exist_ok=True)
+    (run_dir / "_matplotlib").mkdir(exist_ok=True)
 
     command = [
         sys.executable, "-I", str(script_path.resolve()),
