@@ -1,92 +1,187 @@
-# Laboratoire de recherche ML — Version 2
+# Laboratoire de recherche ML
 
-Pipeline de recherche ML reproductible : planification, bibliographie issue des
-API publiques arXiv/Semantic Scholar, génération et audit du protocole,
-expériences multi-graines, figures, analyse XAI, relecture critique et rédaction.
-Le mode mock est entièrement local et synthétique; il ne constitue jamais une
-preuve scientifique.
+Un assistant qui transforme une question de recherche en un plan
+d'expérimentation ML, puis aide à produire du code, des résultats, des figures
+et un rapport. Il peut aussi chercher des références dans arXiv et Semantic
+Scholar.
 
-## Installation
+**Important :** le mode démo (`mock`) sert à vérifier que le logiciel
+fonctionne. Il fabrique des données synthétiques et ne répond pas réellement à
+votre question scientifique. Pour travailler sur votre sujet, utilisez un
+modèle LLM (par exemple DeepSeek ou Ollama) et des données réelles.
 
-Python 3.10+ recommandé. Les dépendances du protocole expérimental et les SDK
-des fournisseurs LLM sont déclarés dans `requirements.txt`.
+## Démarrage rapide
+
+### 1. Installer le projet
+
+Installez Python 3.10 ou plus récent, puis ouvrez un terminal.
 
 ```bash
+git clone https://github.com/achahbounsanae2505/projet-recherche-ml.git
+cd projet-recherche-ml
 python -m venv .venv
+```
+
+Activez l'environnement Python :
+
+```bash
+# macOS / Linux
 source .venv/bin/activate
-python -m pip install --upgrade pip
+
+# Windows PowerShell
+.venv\Scripts\Activate.ps1
+```
+
+Installez les dépendances :
+
+```bash
 python -m pip install -r requirements.txt
 ```
 
-Le routeur prend en charge Claude (Anthropic), OpenAI, DeepSeek, Ollama
-(compatible API OpenAI, par défaut `http://localhost:11434/v1`) et `mock`.
-Les clés API sont lues depuis l'environnement (`ANTHROPIC_API_KEY`,
-`OPENAI_API_KEY`, `DEEPSEEK_API_KEY`). Ollama local n'exige pas de clé.
-Le budget facture les fournisseurs configurés et le mode local/mock coûte zéro.
-
-## Exécution
-
-Le fichier `config.yaml` utilise `mock` par défaut, sans clé ni réseau :
+### 2. Essayer la démo sans compte ni clé
 
 ```bash
 python main.py --question "Comparer des méthodes de classification" --no-copilot
 ```
 
-Pour une étude réelle, fournissez un CSV et sa cible :
+Cette commande fonctionne hors ligne avec `mock`. Elle montre le parcours
+complet et crée des artefacts, mais les résultats sont synthétiques : ne les
+utilisez pas comme résultats de recherche.
+
+### 3. Faire un essai sur votre question
+
+Pour une vraie expérimentation, configurez un fournisseur LLM dans la section
+`phases` de `config.yaml`. Le plus simple pour commencer avec un service en
+ligne est DeepSeek.
+
+1. Créez une clé API depuis votre compte DeepSeek.
+2. Définissez-la dans le terminal, sans la coller dans le dépôt :
+
+   ```bash
+   # macOS / Linux
+   export DEEPSEEK_API_KEY="votre-cle"
+
+   # Windows PowerShell
+   $env:DEEPSEEK_API_KEY = "votre-cle"
+   ```
+
+3. Dans `config.yaml`, remplacez le bloc `phases` par :
+
+   ```yaml
+   phases:
+     planification: "deepseek_chat"
+     bibliographie: "mock"
+     audit: "mock"
+     generation_code: "deepseek_chat"
+     interpretation_resultats: "mock"
+     analyse_xai: "mock"
+     redaction_rapport: "deepseek_chat"
+     review: "deepseek_chat"
+   ```
+
+4. Dans `models.deepseek_chat`, renseignez les tarifs actuels du fournisseur
+   pour `input_usd_per_million` et `output_usd_per_million`. Ils sont `null`
+   par défaut : le routeur refuse de lancer un appel payant sans ces valeurs.
+5. Lancez le programme en mode interactif :
+
+   ```bash
+   python main.py
+   ```
+
+   Répondez à la question de recherche et, si vous le souhaitez, indiquez le
+   chemin d'un CSV et le nom de sa colonne cible. Le copilote demande ensuite
+   confirmation aux étapes importantes.
+
+Ne partagez jamais votre clé API dans une conversation, un fichier suivi par
+Git ou une capture d'écran. Le fichier `.env.example` est un exemple seulement :
+le programme ne charge pas automatiquement les fichiers `.env`.
+
+### Autres modèles
+
+- **Ollama local :** pas de clé API, mais Ollama doit être installé, démarré et
+  avoir un modèle téléchargé. Remplacez `deepseek_chat` par `ollama_local` dans
+  les phases qui doivent utiliser le modèle local.
+- **OpenAI ou Claude :** même principe; renseignez la variable d'environnement
+  indiquée dans `config.yaml`, puis configurez les tarifs actuels du modèle.
+- Les noms de fournisseurs et modèles disponibles se trouvent dans
+  `config.yaml`. Le budget maximal par exécution est configurable dans
+  `budget.max_usd`.
+
+## Données et question de recherche
+
+Vous pouvez fournir vos propres données tabulaires :
 
 ```bash
-python main.py --question "Question scientifique" \
-  --data data/etude.csv --target outcome
+python main.py \
+  --question "La méthode A améliore-t-elle la détection de la classe positive ?" \
+  --data data/etude.csv \
+  --target outcome
 ```
 
-Sans chemin de données, l'agent de code reçoit l'identifiant OpenML configuré
-(`dataset.openml_data_id`, par défaut 15) et la colonne cible. Le téléchargement
-OpenML requiert un accès réseau. En mode interactif, le copilote demande les
-validations humaines aux étapes du plan, du code, des résultats et du rapport.
-`--no-copilot` désactive ces confirmations pour les exécutions automatisées.
+Le fichier CSV doit exister et contenir la colonne cible indiquée après
+`--target`. Placez vos données dans un emplacement local approprié; le dossier
+`data/` est ignoré par Git.
 
-## Protocole et artefacts
+Si aucun fichier n'est fourni, le codeur reçoit l'identifiant OpenML configuré
+dans `dataset.openml_data_id` (par défaut `15`) comme source possible. Le
+téléchargement nécessite Internet et le code généré doit être vérifié avant
+l'exécution. Pour votre premier essai, un CSV connu et une cible bien définie
+sont préférables.
 
-- `protocol.random_seeds` impose entre 3 et 5 graines; le défaut est 5.
-- Le code expérimental doit rapporter les résultats par graine, moyenne et
-  écart-type, et une comparaison appariée (test t ou Wilcoxon) avec p-value.
-- Les figures ROC/PR et matrice de confusion sont obligatoires; l'importance des
-  variables/SHAP est ajoutée quand elle est disponible. Les PNG doivent être
-  validés à 300 DPI avant la rédaction.
-- arXiv et Semantic Scholar ne sont interrogés qu'en ligne. Les notices
-  authentifiées, leurs clés BibTeX et une synthèse descriptive sont enregistrées
-  dans `references.bib`, `etat_de_lart.md` et `bibliography.json`. Les erreurs
-  réseau sont conservées et ne produisent jamais de références de remplacement.
-- Les artefacts de chaque exécution sont placés dans `results/run_.../` :
-  `raw_results.json`, `execution_summary.json`, `references.bib`,
-  `etat_de_lart.md`, `review.json`, le rapport et `figures/`.
-- Le rédacteur contrôle les nombres avec `Decimal` contre les résultats
-  structurés; les citations de rapport sont validées contre les clés BibTeX
-  récupérées.
+La recherche bibliographique utilise les API publiques d'arXiv et de Semantic
+Scholar; aucune clé API n'est demandée pour ces recherches, mais une connexion
+Internet est nécessaire. Si les services sont indisponibles, le rapport le
+signale et aucune référence n'est inventée.
 
-Le protocole généré doit être examiné avant toute publication. L'audit statique
-AST est heuristique et le sous-processus de l'expérience n'est pas un sandbox.
-Vérifiez le code généré et les sources de données avant de l'exécuter.
+## Ce que produit une exécution
 
-## Routage multi-LLM
+Chaque exécution crée un nouveau dossier `results/run_.../` avec notamment :
 
-Les phases sont configurées dans `config.yaml`. Le profil par défaut utilise
-uniquement `mock`. Le bloc `phases_multi_llm_example` montre une répartition
-Claude / OpenAI / DeepSeek; copiez ses valeurs dans `phases` pour l'activer,
-renseignez les variables d'environnement nécessaires et configurez les tarifs
-actuels `input_usd_per_million` et `output_usd_per_million`. Pour Ollama,
-remplacez un alias de phase par `ollama_local` et vérifiez que le serveur local
-est lancé.
+- `plan.json` : question, hypothèses et protocole proposé;
+- `experiment.py` : code expérimental généré;
+- `raw_results.json` : résultats structurés;
+- `figures/` : figures ROC/PR, matrice de confusion et importance des variables
+  si elle est disponible;
+- `references.bib`, `bibliography.json` et `etat_de_lart.md` : références
+  retrouvées et synthèse bibliographique;
+- `review.json` : retour de relecture;
+- `rapport_final.md` (ou `.tex`) : rapport final;
+- `budget.json` : estimation des coûts d'API.
 
-## Tests
+Le protocole demande de 3 à 5 graines aléatoires, des moyennes et écarts-types,
+un test statistique apparié avec p-value et des figures PNG à 300 DPI. Le
+programme vérifie certains de ces éléments dans les résultats avant la
+rédaction. Le rapport contrôle aussi les nombres avec `Decimal` et les
+citations contre les références retrouvées.
+
+## Copilote et précautions
+
+Par défaut, le mode interactif vous permet d'examiner et d'approuver le plan,
+le code, les résultats et le rapport. Gardez-le activé tant que vous
+n'inspectez pas le code généré.
+
+L'option `--no-copilot` supprime les confirmations pour l'automatisation :
+
+```bash
+python main.py --question "Ma question" --no-copilot
+```
+
+Ne l'utilisez pas à l'aveugle. L'audit du code est une vérification statique
+heuristique, **pas** une preuve d'absence d'erreur ou de fuite de données. Le
+script expérimental s'exécute avec les permissions de votre compte; ce
+processus n'est pas isolé dans un sandbox. Vérifiez le code, la provenance des
+données et les résultats avant toute publication.
+
+Les résultats générés ne garantissent pas une conclusion correcte ni une
+acceptation par une revue. Une comparaison avec Agent Laboratory exige le même
+sujet, les mêmes données, le même modèle et un budget comparable; une exécution
+unique ne suffit pas pour conclure qu'un système est meilleur.
+
+## Lancer les tests du projet
 
 ```bash
 python -m unittest discover -s tests -v
-python main.py --question "Vérification locale du pipeline" --no-copilot
 ```
-
-Ce dernier exemple produit exclusivement une démonstration synthétique sans
-requête réseau ni affirmation scientifique.
 
 ## Attribution
 
